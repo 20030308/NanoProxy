@@ -1,0 +1,10 @@
+dist/
+*.exe
+*.old*.exe
+*.log
+*.bak
+*.tmp.yaml
+__pycache__/
+ui_auto.cs
+ui_probe.cs
+ui_tail.cs
