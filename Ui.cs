@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace NanoProxy
@@ -474,7 +478,7 @@ namespace NanoProxy
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g, "NanoProxy", Ui.F(12F, true), new Rectangle(66, 24, 148, 26), Ui.Text1,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, "本地代理 · v6.4", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
+            TextRenderer.DrawText(g, "本地代理 · v6.5", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         }
     }
@@ -590,6 +594,28 @@ namespace NanoProxy
         public static GraphicsPath Round(Rectangle r, int rad) { return Ui.Round(r, rad); }
     }
 
+    // 节点列表：开启双缓冲（LVS_EX_DOUBLEBUFFER + WinForms DoubleBuffered），消除鼠标滑过行时的频闪
+    class BufferedListView : ListView
+    {
+        const int LVM_SETEXTENDEDLISTVIEWSTYLE = 0x1037;
+        const int LVS_EX_DOUBLEBUFFER = 0x00010000;
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        public BufferedListView()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+            DoubleBuffered = true;
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            SendMessage(Handle, LVM_SETEXTENDEDLISTVIEWSTYLE, (IntPtr)LVS_EX_DOUBLEBUFFER, (IntPtr)LVS_EX_DOUBLEBUFFER);
+        }
+    }
+
     // 首页 hero：深靛渐变 + 柔光 + 全部内容自绘
     class HeroPanel : Panel
     {
@@ -619,6 +645,68 @@ namespace NanoProxy
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Ui.Canvas;
+        }
+
+        // ---- 动图背景（exe 内嵌资源 hero.gif，40 帧 / 120ms，约 4.8 秒无缝循环）----
+        static Image heroGif;
+        static MemoryStream heroGifStream;
+        static bool heroGifInit;
+        static Timer heroTimer;
+        static int heroFrame;
+        static int heroFrameCount;
+        static readonly List<HeroPanel> heroInstances = new List<HeroPanel>();
+        static readonly object heroLock = new object();
+
+        static void InitHeroGif()
+        {
+            if (heroGifInit) return;
+            heroGifInit = true;
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                Stream s = asm.GetManifestResourceStream("hero.gif");
+                if (s == null) return;
+                heroGifStream = new MemoryStream();
+                s.CopyTo(heroGifStream);
+                s.Dispose();
+                heroGifStream.Position = 0;
+                heroGif = Image.FromStream(heroGifStream);
+                heroFrameCount = heroGif.GetFrameCount(FrameDimension.Time);
+                if (heroFrameCount > 1)
+                {
+                    heroTimer = new Timer();
+                    heroTimer.Interval = 120;
+                    heroTimer.Tick += OnHeroTick;
+                    heroTimer.Start();
+                }
+            }
+            catch { heroGif = null; }
+        }
+
+        static void OnHeroTick(object sender, EventArgs e)
+        {
+            if (heroGif == null) return;
+            heroFrame++;
+            if (heroFrame >= heroFrameCount) heroFrame = 0;
+            try { heroGif.SelectActiveFrame(FrameDimension.Time, heroFrame); }
+            catch { }
+            lock (heroLock)
+            {
+                for (int i = 0; i < heroInstances.Count; i++) heroInstances[i].Invalidate();
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            InitHeroGif();
+            lock (heroLock) { if (!heroInstances.Contains(this)) heroInstances.Add(this); }
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            lock (heroLock) heroInstances.Remove(this);
+            base.OnHandleDestroyed(e);
         }
 
         public void SetStatus(string chip, Color fore, Color tint)
@@ -755,15 +843,30 @@ namespace NanoProxy
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath p = Ui.Round(r, 18))
             {
-                using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, Width, Height),
-                           Color.FromArgb(34, 38, 86), Color.FromArgb(15, 18, 36), 18F))
-                    g.FillPath(b, p);
-                GraphicsState st = g.Save();
-                g.SetClip(p, CombineMode.Intersect);
-                Glow(g, Width - 30, 0, 230, Color.FromArgb(85, 124, 106, 255));
-                Glow(g, Width - 200, Height + 30, 210, Color.FromArgb(60, 70, 190, 255));
-                Glow(g, 70, Height + 20, 150, Color.FromArgb(45, 60, 220, 165));
-                g.Restore(st);
+                if (heroGif != null)
+                {
+                    GraphicsState st = g.Save();
+                    g.SetClip(p, CombineMode.Intersect);
+                    g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                    g.DrawImage(heroGif, new Rectangle(0, 0, Width, Height));
+                    // 左侧轻压暗，保证电源按钮和文字对比度
+                    using (LinearGradientBrush ov = new LinearGradientBrush(new Rectangle(0, 0, Width + 1, Height + 1),
+                               Color.FromArgb(64, 10, 12, 26), Color.FromArgb(0, 10, 12, 26), 22F))
+                        g.FillRectangle(ov, new Rectangle(0, 0, Width, Height));
+                    g.Restore(st);
+                }
+                else
+                {
+                    using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, Width, Height),
+                               Color.FromArgb(34, 38, 86), Color.FromArgb(15, 18, 36), 18F))
+                        g.FillPath(b, p);
+                    GraphicsState st = g.Save();
+                    g.SetClip(p, CombineMode.Intersect);
+                    Glow(g, Width - 30, 0, 230, Color.FromArgb(85, 124, 106, 255));
+                    Glow(g, Width - 200, Height + 30, 210, Color.FromArgb(60, 70, 190, 255));
+                    Glow(g, 70, Height + 20, 150, Color.FromArgb(45, 60, 220, 165));
+                    g.Restore(st);
+                }
                 using (Pen pen = new Pen(Color.FromArgb(44, 200, 190, 255))) g.DrawPath(pen, p);
             }
 
