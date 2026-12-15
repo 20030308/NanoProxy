@@ -48,6 +48,24 @@ namespace NanoProxy
         ToggleSwitch chkAuto;
         Dot coreDot;
         Control nodeActions;
+        Panel sidePanel;
+        CardPanel coreCard;
+        NavItem quitNav;
+        DragPanel dragBar;
+        IconButton bMinBtn, bCloseBtn;
+        CardPanel nodeCard, trafficCard, regionCard, subCard, nodesCard;
+        Label trafficFresh;
+        AppButton switchBtn;
+        AppButton[] quickBtns;
+        CardPanel c1Card, c2Card, c3Card;
+        AppButton copyBtn, siteBtn, dashBtn;
+        Label subHint;
+        CardPanel genCard, opsCard, aboutCard;
+        AppButton[] opsBtns;
+        Label[] aboutVals;
+        ResizeGrip gLeft, gRight, gTopSide, gTopMain, gBotSide, gBotMain, gTL, gTR, gBL, gBR;
+        Rectangle restoreBounds;
+        bool maximized;
         System.Windows.Forms.Timer timer;
         int tick;
         int hoverRow = -1;
@@ -69,9 +87,12 @@ namespace NanoProxy
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(W, H);
+            MinimumSize = new Size(880, 700);
             BackColor = Ui.Canvas;
             Font = Ui.F(10F, false);
             DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.ResizeRedraw, true);
 
             BuildSidebar();
             BuildChrome();
@@ -80,6 +101,8 @@ namespace NanoProxy
             BuildProfile();
             BuildSettings();
             pages = new PagePanel[] { home, nodes, profile, settings };
+            BuildGrips();
+            LayoutAll();
 
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 2000;
@@ -107,11 +130,13 @@ namespace NanoProxy
         {
             base.OnResize(e);
             ApplyRegion();
+            LayoutAll();
         }
 
         void ApplyRegion()
         {
             if (Width <= 0 || Height <= 0) return;
+            if (maximized) { Region = null; return; }
             using (GraphicsPath p = Ui.Round(new Rectangle(0, 0, Width, Height), 14))
                 Region = new Region(p);
         }
@@ -133,8 +158,9 @@ namespace NanoProxy
             side.BackColor = Ui.Sidebar;
             side.Paint += delegate(object s, PaintEventArgs e)
             {
-                using (Pen pen = new Pen(Ui.Border)) e.Graphics.DrawLine(pen, SIDE - 1, 0, SIDE - 1, H);
+                using (Pen pen = new Pen(Ui.Border)) e.Graphics.DrawLine(pen, SIDE - 1, 0, SIDE - 1, side.Height);
             };
+            sidePanel = side;
             Controls.Add(side);
 
             SidebarHeader head = new SidebarHeader();
@@ -164,6 +190,7 @@ namespace NanoProxy
             core.Radius = 12;
             core.Location = new Point(12, H - 144);
             core.Size = new Size(SIDE - 24, 60);
+            coreCard = core;
             side.Controls.Add(core);
 
             coreDot = new Dot();
@@ -181,6 +208,7 @@ namespace NanoProxy
             quit.Size = new Size(SIDE - 24, 40);
             quit.Activated += delegate { RealExit(); };
             side.Controls.Add(quit);
+            quitNav = quit;
         }
 
         void BuildChrome()
@@ -189,6 +217,8 @@ namespace NanoProxy
             drag.Location = new Point(SIDE, 0);
             drag.Size = new Size(W - SIDE, 72);
             drag.BackColor = Ui.Canvas;
+            drag.MouseDoubleClick += delegate { ToggleMax(); };
+            dragBar = drag;
             Controls.Add(drag);
 
             IconButton bMin = new IconButton();
@@ -196,6 +226,7 @@ namespace NanoProxy
             bMin.Location = new Point(W - 80, 10);
             bMin.Size = new Size(32, 32);
             bMin.Activated += delegate { WindowState = FormWindowState.Minimized; };
+            bMinBtn = bMin;
             Controls.Add(bMin);
 
             IconButton bClose = new IconButton();
@@ -203,6 +234,7 @@ namespace NanoProxy
             bClose.Location = new Point(W - 40, 10);
             bClose.Size = new Size(32, 32);
             bClose.Activated += delegate { Close(); };
+            bCloseBtn = bClose;
             Controls.Add(bClose);
 
             title = Ui.Lbl(this, "概览", 17F, true, Ui.Text1, CX, 14, 300, 36);
@@ -274,7 +306,7 @@ namespace NanoProxy
             home.Shadows.Add(new Rectangle(0, 0, CW, 190));
 
             // 当前节点
-            CardPanel nodeCard = Card(home, 0, 202, 338, 134);
+            nodeCard = Card(home, 0, 202, 338, 134);
             Ui.Lbl(nodeCard, "当前节点", 8.5F, false, Ui.Text3, 22, 14, 200, 18);
             nodeFlag = new FlagBox();
             nodeFlag.Location = new Point(22, 44);
@@ -288,12 +320,13 @@ namespace NanoProxy
             nodeChip.Text = "--";
             nodeChip.Fit();
             nodeCard.Controls.Add(nodeChip);
-            Ui.Btn(nodeCard, "切换节点", BtnKind.Secondary, 222, 90, 94, 36, delegate { ShowPage(1); });
+            switchBtn = Ui.Btn(nodeCard, "切换节点", BtnKind.Secondary, 222, 90, 94, 36, delegate { ShowPage(1); });
 
             // 实时流量
-            CardPanel traffic = Card(home, 354, 202, 338, 134);
-            Ui.Lbl(traffic, "实时流量", 8.5F, false, Ui.Text3, 22, 14, 200, 18);
-            Ui.LblRight(traffic, "2 秒刷新", 8.5F, false, Ui.Text3, 200, 14, 116, 18);
+            trafficCard = Card(home, 354, 202, 338, 134);
+            CardPanel traffic = trafficCard;
+            Ui.Lbl(traffic, "实时流量", 8.5F, false, Ui.Text3, 22, 14, 100, 18);
+            trafficFresh = Ui.LblRight(traffic, "2 秒刷新", 8.5F, false, Ui.Text3, 200, 14, 116, 18);
             spark = new Spark();
             spark.Location = new Point(22, 40);
             spark.Size = new Size(294, 64);
@@ -302,7 +335,7 @@ namespace NanoProxy
             Ui.Lbl(traffic, "↑ 上传", 8F, false, Ui.Green, 82, 105, 60, 18);
 
             // 快捷选线
-            CardPanel regionCard = Card(home, 0, 348, 338, 124);
+            regionCard = Card(home, 0, 348, 338, 124);
             Ui.Lbl(regionCard, "快捷选线", 8.5F, false, Ui.Text3, 22, 14, 200, 18);
             string[] regs = new string[] { "香港", "日本", "新加坡", "美国", "英国", "韩国" };
             regionChips = new TagChip[regs.Length];
@@ -319,7 +352,8 @@ namespace NanoProxy
             }
 
             // 订阅流量
-            CardPanel sub = Card(home, 354, 348, 338, 124);
+            subCard = Card(home, 354, 348, 338, 124);
+            CardPanel sub = subCard;
             Ui.Lbl(sub, "订阅流量", 8.5F, false, Ui.Text3, 22, 14, 200, 18);
             sBig = Ui.Lbl(sub, "已用 --", 15F, true, Ui.Text1, 22, 34, 220, 30);
             sPct = Ui.LblRight(sub, "", 9F, false, Ui.Text2, 232, 40, 84, 20);
@@ -331,10 +365,11 @@ namespace NanoProxy
 
             // 快捷动作
             string[] names = new string[] { "刷新状态", "测速", "打开日志", "打开套餐" };
+            quickBtns = new AppButton[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
                 int idx = i;
-                Ui.Btn(home, names[i], BtnKind.Secondary, i * 176, 486, 164, 38,
+                quickBtns[i] = Ui.Btn(home, names[i], BtnKind.Secondary, i * 176, 486, 164, 38,
                     delegate { OnQuick(idx); });
             }
 
@@ -376,6 +411,7 @@ namespace NanoProxy
             Controls.Add(nodes);
 
             CardPanel card = Card(nodes, 0, 0, CW, PH);
+            nodesCard = card;
 
             sbSearch = new SearchBox();
             sbSearch.Location = new Point(22, 18);
@@ -607,9 +643,10 @@ namespace NanoProxy
             Controls.Add(profile);
 
             // ① 订阅链接
-            CardPanel c1 = Card(profile, 0, 0, CW, 150);
+            c1Card = Card(profile, 0, 0, CW, 150);
+            CardPanel c1 = c1Card;
             Ui.Lbl(c1, "订阅链接", 8.5F, false, Ui.Text3, 24, 14, 200, 18);
-            Ui.LblRight(c1, "支持 Clash 配置 / 分享链接", 8.5F, false, Ui.Text3, 300, 14, 368, 18);
+            subHint = Ui.LblRight(c1, "支持 Clash 配置 / 分享链接", 8.5F, false, Ui.Text3, 300, 14, 368, 18);
             subBox = new SearchBox("粘贴订阅链接（https://…）", "\uE71B");
             subBox.Location = new Point(24, 38);
             subBox.Size = new Size(492, 38);
@@ -617,15 +654,16 @@ namespace NanoProxy
             importBtn = Ui.Btn(c1, "导入订阅", BtnKind.Primary, 528, 38, 140, 38, delegate { ImportSub(); });
             subStatus = Ui.Lbl(c1, "", 9F, false, Ui.Text2, 24, 84, 306, 22);
             subStatus.AutoEllipsis = true;
-            Ui.Btn(c1, "复制", BtnKind.Ghost, 340, 82, 72, 32, delegate
+            copyBtn = Ui.Btn(c1, "复制", BtnKind.Ghost, 340, 82, 72, 32, delegate
             {
                 if (!string.IsNullOrEmpty(Api.SubUrl)) { try { Clipboard.SetText(Api.SubUrl); } catch { } }
             });
-            Ui.Btn(c1, "打开官网", BtnKind.Ghost, 418, 82, 100, 32, delegate { Program.OpenProfile(); });
-            Ui.Btn(c1, "网页面板", BtnKind.Secondary, 524, 82, 144, 32, delegate { Program.OpenDash(); });
+            siteBtn = Ui.Btn(c1, "打开官网", BtnKind.Ghost, 418, 82, 100, 32, delegate { Program.OpenProfile(); });
+            dashBtn = Ui.Btn(c1, "网页面板", BtnKind.Secondary, 524, 82, 144, 32, delegate { Program.OpenDash(); });
 
             // ② 订阅流量
-            CardPanel c2 = Card(profile, 0, 162, CW, 166);
+            c2Card = Card(profile, 0, 162, CW, 166);
+            CardPanel c2 = c2Card;
             Ui.Lbl(c2, "订阅流量", 8.5F, false, Ui.Text3, 24, 14, 300, 18);
             pBig = Ui.Lbl(c2, "已用 --", 22F, true, Ui.Text1, 24, 32, 420, 50);
             pBig.Font = Ui.Num(22F, true);
@@ -638,7 +676,8 @@ namespace NanoProxy
             pExpire = Ui.LblRight(c2, "", 9F, false, Ui.Text3, 400, 114, 268, 20);
 
             // ③ 节点分布
-            CardPanel c3 = Card(profile, 0, 340, CW, 256);
+            c3Card = Card(profile, 0, 340, CW, 256);
+            CardPanel c3 = c3Card;
             Ui.Lbl(c3, "节点分布", 8.5F, false, Ui.Text3, 24, 14, 300, 18);
             distTotal = Ui.LblRight(c3, "", 8.5F, false, Ui.Text3, 440, 14, 228, 18);
             string[] regs = new string[] { "香港", "日本", "新加坡", "美国", "英国", "韩国" };
@@ -753,7 +792,8 @@ namespace NanoProxy
             settings.Size = new Size(CW, PH);
             Controls.Add(settings);
 
-            CardPanel general = Card(settings, 0, 0, CW, 92);
+            genCard = Card(settings, 0, 0, CW, 92);
+            CardPanel general = genCard;
             Ui.Lbl(general, "开机自动启动", 12F, true, Ui.Text1, 24, 20, 300, 24);
             Ui.Lbl(general, "登录后自动拉起内核并开启系统代理", 9F, false, Ui.Text2, 24, 46, 400, 20);
 
@@ -763,21 +803,25 @@ namespace NanoProxy
             chkAuto.CheckedChanged += delegate { Program.SetAutoStart(chkAuto.Checked); };
             general.Controls.Add(chkAuto);
 
-            CardPanel ops = Card(settings, 0, 104, CW, 160);
+            opsCard = Card(settings, 0, 104, CW, 160);
+            CardPanel ops = opsCard;
             Ui.Lbl(ops, "操作", 8.5F, false, Ui.Text3, 24, 14, 200, 18);
-            Ui.Btn(ops, "打开网页面板", BtnKind.Secondary, 24, 42, 196, 40, delegate { Program.OpenDash(); });
-            Ui.Btn(ops, "重启内核", BtnKind.Secondary, 234, 42, 196, 40,
+            opsBtns = new AppButton[5];
+            opsBtns[0] = Ui.Btn(ops, "打开网页面板", BtnKind.Secondary, 24, 42, 196, 40, delegate { Program.OpenDash(); });
+            opsBtns[1] = Ui.Btn(ops, "重启内核", BtnKind.Secondary, 234, 42, 196, 40,
                 delegate { Program.RestartCore(); RefreshConn(); });
-            Ui.Btn(ops, "打开日志文件夹", BtnKind.Secondary, 444, 42, 196, 40,
+            opsBtns[2] = Ui.Btn(ops, "打开日志文件夹", BtnKind.Secondary, 444, 42, 196, 40,
                 delegate { Program.TryOpen(Program.AppDir); });
-            Ui.Btn(ops, "以管理员身份重启", BtnKind.Secondary, 24, 94, 196, 40,
+            opsBtns[3] = Ui.Btn(ops, "以管理员身份重启", BtnKind.Secondary, 24, 94, 196, 40,
                 delegate { Program.RelaunchElevated(); });
-            Ui.Btn(ops, "退出并关闭代理", BtnKind.Danger, 234, 94, 196, 40, delegate { RealExit(); });
+            opsBtns[4] = Ui.Btn(ops, "退出并关闭代理", BtnKind.Danger, 234, 94, 196, 40, delegate { RealExit(); });
 
-            CardPanel about = Card(settings, 0, 276, CW, 204);
+            aboutCard = Card(settings, 0, 276, CW, 204);
+            CardPanel about = aboutCard;
             Ui.Lbl(about, "关于", 8.5F, false, Ui.Text3, 24, 14, 200, 18);
             string[] keys = new string[] { "数据目录", "配置文件", "本地代理", "内核版本" };
             string[] vals = new string[] { Program.AppDir, Program.CfgPath, "127.0.0.1:" + Program.MixedPort, "mihomo v1.19.35" };
+            aboutVals = new Label[keys.Length];
             for (int i = 0; i < keys.Length; i++)
             {
                 int y = 42 + i * 26;
@@ -786,7 +830,195 @@ namespace NanoProxy
                 v.AutoEllipsis = true;
                 if (i == 1) { v.Font = Ui.Mono(8.5F); v.Text = MidEllipsis(vals[i], 62); }
                 if (i >= 2) v.Font = Ui.Mono(9F);
+                aboutVals[i] = v;
             }
+        }
+
+        // ---------- resize / layout ----------
+        void BuildGrips()
+        {
+            gLeft = MakeGrip(Ui.Sidebar, true, false, false, false);
+            gRight = MakeGrip(Ui.Canvas, false, true, false, false);
+            gTopSide = MakeGrip(Ui.Sidebar, false, false, true, false);
+            gTopMain = MakeGrip(Ui.Canvas, false, false, true, false);
+            gBotSide = MakeGrip(Ui.Sidebar, false, false, false, true);
+            gBotMain = MakeGrip(Ui.Canvas, false, false, false, true);
+            gTL = MakeGrip(Ui.Sidebar, true, false, true, false);
+            gTR = MakeGrip(Ui.Canvas, false, true, true, false);
+            gBL = MakeGrip(Ui.Sidebar, true, false, false, true);
+            gBR = MakeGrip(Ui.Canvas, false, true, false, true);
+        }
+
+        ResizeGrip MakeGrip(Color bg, bool l, bool r, bool t, bool b)
+        {
+            ResizeGrip g = new ResizeGrip(l, r, t, b);
+            g.BackColor = bg;
+            Controls.Add(g);
+            return g;
+        }
+
+        void ToggleMax()
+        {
+            if (maximized)
+            {
+                maximized = false;
+                Bounds = restoreBounds;
+            }
+            else
+            {
+                restoreBounds = Bounds;
+                maximized = true;
+                Rectangle wa = Screen.FromControl(this).WorkingArea;
+                Bounds = wa;
+            }
+            ApplyRegion();
+            LayoutAll();
+        }
+
+        void SetShadows(PagePanel p, params Rectangle[] rects)
+        {
+            p.Shadows.Clear();
+            p.Shadows.AddRange(rects);
+            p.Invalidate();
+        }
+
+        void LayoutAll()
+        {
+            if (pages == null || sidePanel == null) return;
+            int w = ClientSize.Width, h = ClientSize.Height;
+            if (w < 200 || h < 200) return;
+            SuspendLayout();
+
+            // sidebar
+            sidePanel.Size = new Size(SIDE, h);
+            sidePanel.Invalidate();
+            coreCard.Top = h - 144;
+            quitNav.Top = h - 72;
+
+            // chrome
+            dragBar.Width = w - SIDE;
+            bMinBtn.Left = w - 80;
+            bCloseBtn.Left = w - 40;
+            nodeActions.Left = w - 400;
+
+            int pw = w - CX - 24;
+            int ph = h - PY - 20;
+            // pages
+            home.SetBounds(CX, PY, pw, ph);
+            nodes.SetBounds(CX, PY, pw, ph);
+            profile.SetBounds(CX, PY, pw, ph);
+            settings.SetBounds(CX, PY, pw, ph);
+
+            int extra = ph - PH;
+
+            // ----- home -----
+            int colW = (pw - 16) / 2;
+            int xR = colW + 16;
+            int y2 = 202 + extra / 3;
+            int y3 = 348 + extra * 2 / 3;
+            hero.SetBounds(0, 0, pw, 190);
+            nodeCard.SetBounds(0, y2, colW, 134);
+            trafficCard.SetBounds(xR, y2, colW, 134);
+            regionCard.SetBounds(0, y3, colW, 124);
+            subCard.SetBounds(xR, y3, colW, 124);
+
+            nodeName.Width = colW - 84;
+            nodeSub.Width = colW - 44;
+            switchBtn.SetBounds(colW - 116, 90, 94, 36);
+            spark.SetBounds(22, 40, colW - 44, 64);
+            trafficFresh.SetBounds(colW - 138, 14, 116, 18);
+            int chipW = (colW - 60) / 3;
+            for (int i = 0; i < regionChips.Length; i++)
+                regionChips[i].SetBounds(22 + (i % 3) * (chipW + 8), 44 + (i / 3) * 38, chipW, 30);
+            sBig.Width = colW - 128;
+            sPct.Left = colW - 106;
+            sMeter.Width = colW - 44;
+            sExpire.Width = colW - 44;
+            int bw = (pw - 36) / 4;
+            for (int i = 0; i < quickBtns.Length; i++)
+                quickBtns[i].SetBounds(i * (bw + 12), ph - 110, bw, 38);
+            footer.SetBounds(1, ph - 56, pw - 2, 20);
+            SetShadows(home,
+                new Rectangle(0, 0, pw, 190),
+                new Rectangle(0, y2, colW, 134),
+                new Rectangle(xR, y2, colW, 134),
+                new Rectangle(0, y3, colW, 124),
+                new Rectangle(xR, y3, colW, 124));
+
+            // ----- nodes -----
+            nodesCard.SetBounds(0, 0, pw, ph);
+            list.SetBounds(14, 112, pw - 28, ph - 126);
+            listScroll.SetBounds(14 + (pw - 28) - 12, 116, 12, (ph - 126) - 8);
+            int delta = (pw - 28) - 664;
+            if (list.Columns.Count == 5)
+            {
+                list.Columns[0].Width = 226 + delta / 2;
+                list.Columns[3].Width = 222 + delta - delta / 2;
+            }
+            SetShadows(nodes, new Rectangle(0, 0, pw, ph));
+
+            // ----- profile -----
+            int c2y = 162 + extra / 3;
+            int c3y = 340 + extra * 2 / 3;
+            c1Card.SetBounds(0, 0, pw, 150);
+            c2Card.SetBounds(0, c2y, pw, 166);
+            c3Card.SetBounds(0, c3y, pw, 256);
+            subHint.Left = pw - 392;
+            importBtn.Left = pw - 164;
+            subBox.Width = importBtn.Left - 36;
+            copyBtn.Left = pw - 352;
+            subStatus.Width = Math.Max(120, copyBtn.Left - 36);
+            siteBtn.Left = pw - 274;
+            dashBtn.Left = pw - 168;
+            pMeter.Width = pw - 48;
+            pTotal.Left = pw - 252;
+            pExpire.Left = pw - 292;
+            pUsed.Width = Math.Max(120, pExpire.Left - 24 - 12);
+            distTotal.Left = pw - 252;
+            for (int i = 0; i < distMeters.Length; i++)
+            {
+                distMeters[i].Width = pw - 282;
+                distCounts[i].Left = pw - 140;
+            }
+            SetShadows(profile,
+                new Rectangle(0, 0, pw, 150),
+                new Rectangle(0, c2y, pw, 166),
+                new Rectangle(0, c3y, pw, 256));
+
+            // ----- settings -----
+            int opsY = 104 + extra / 3;
+            int aboutY = 276 + extra * 2 / 3;
+            genCard.SetBounds(0, 0, pw, 92);
+            opsCard.SetBounds(0, opsY, pw, 160);
+            aboutCard.SetBounds(0, aboutY, pw, 204);
+            chkAuto.Left = pw - 24 - 44;
+            int obw = (pw - 48 - 28) / 3;
+            for (int i = 0; i < 3; i++) opsBtns[i].SetBounds(24 + i * (obw + 14), 42, obw, 40);
+            for (int i = 0; i < 2; i++) opsBtns[3 + i].SetBounds(24 + i * (obw + 14), 94, obw, 40);
+            for (int i = 0; i < aboutVals.Length; i++) aboutVals[i].Width = pw - 160;
+            SetShadows(settings,
+                new Rectangle(0, 0, pw, 92),
+                new Rectangle(0, opsY, pw, 160),
+                new Rectangle(0, aboutY, pw, 204));
+
+            // ----- resize grips -----
+            int g = 6;
+            gLeft.SetBounds(0, g, g, h - 2 * g);
+            gRight.SetBounds(w - g, g, g, h - 2 * g);
+            gTopSide.SetBounds(0, 0, SIDE, g);
+            gTopMain.SetBounds(SIDE, 0, w - SIDE - g, g);
+            gBotSide.SetBounds(0, h - g, SIDE, g);
+            gBotMain.SetBounds(SIDE, h - g, w - SIDE - g, g);
+            gTL.SetBounds(0, 0, g, g);
+            gTR.SetBounds(w - g, 0, g, g);
+            gBL.SetBounds(0, h - g, g, g);
+            gBR.SetBounds(w - g, h - g, g, g);
+            ResizeGrip[] strips = new ResizeGrip[] { gLeft, gRight, gTopSide, gTopMain, gBotSide, gBotMain };
+            for (int i = 0; i < strips.Length; i++) strips[i].BringToFront();
+            ResizeGrip[] corners = new ResizeGrip[] { gTL, gTR, gBL, gBR };
+            for (int i = 0; i < corners.Length; i++) corners[i].BringToFront();
+
+            ResumeLayout(true);
         }
 
         // ---------- actions ----------
@@ -1275,7 +1507,7 @@ namespace NanoProxy
 
             pBig.Text = "已用 " + usedStr;
             pTotal.Text = "总量 " + totalStr + " · " + pct;
-            pUsed.Text = "已用 " + usedStr + " / " + totalStr + "   ·   已用比例 " + pct;
+            pUsed.Text = "已用 " + usedStr + " / " + totalStr;
             pExpire.Text = ExpireText(expire, true);
             pMeter.Ratio = ratio;
             pMeter.Invalidate();
