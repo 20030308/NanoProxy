@@ -446,7 +446,7 @@ namespace NanoProxy
                 fx += fw[i] + 8;
             }
 
-            list = new ListView();
+            list = new BufferedListView();
             list.Location = new Point(14, 112);
             list.Size = new Size(CW - 28, PH - 126);
             list.View = View.Details;
@@ -560,9 +560,20 @@ namespace NanoProxy
             {
                 ListViewHitTestInfo h = list.HitTest(e.Location);
                 int idx = h.Item != null ? h.Item.Index : -1;
-                if (idx != hoverRow) { hoverRow = idx; list.Invalidate(); }
+                if (idx != hoverRow)
+                {
+                    int old = hoverRow;
+                    hoverRow = idx;
+                    InvalidateNodeRow(old);
+                    InvalidateNodeRow(idx);
+                }
             };
-            list.MouseLeave += delegate { hoverRow = -1; list.Invalidate(); };
+            list.MouseLeave += delegate
+            {
+                int old = hoverRow;
+                hoverRow = -1;
+                InvalidateNodeRow(old);
+            };
             list.DoubleClick += delegate { UseSelected(); };
             card.Controls.Add(list);
 
@@ -599,6 +610,15 @@ namespace NanoProxy
             if (top > list.Items.Count - 1) top = list.Items.Count - 1;
             try { list.TopItem = list.Items[top]; } catch { }
             SyncScroll();
+        }
+
+        // 只重绘受 hover 影响的那两行，避免整表重绘导致频闪
+        void InvalidateNodeRow(int idx)
+        {
+            if (list == null || idx < 0 || idx >= list.Items.Count) return;
+            Rectangle b = list.Items[idx].Bounds;
+            if (b.Height <= 0) { list.Invalidate(); return; }
+            list.Invalidate(new Rectangle(0, b.Top, list.ClientSize.Width, b.Height), false);
         }
 
         [DllImport("user32.dll")]
