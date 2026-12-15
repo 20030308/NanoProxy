@@ -1,0 +1,61 @@
+# NanoProxy
+
+Windows 桌面代理客户端：原生 WinForms 界面 + 内置 [mihomo](https://github.com/MetaCubeX/mihomo) 内核，**单文件 exe**，下载即用。
+
+![首页](docs/ui_home.png)
+
+## 下载
+
+到 [Releases](https://github.com/20030308/NanoProxy/releases/latest) 下载 `NanoProxy.exe`（约 77 MB，自带内核、界面、GeoIP/GeoSite 数据，无需安装 .NET 或其他依赖）。
+
+## 功能
+
+- **订阅链接导入**：粘贴机场订阅 URL，支持 Clash YAML 配置和分享链接（vless / vmess / trojan / ss / hysteria2 / tuic，支持 base64 整包）。导入前用内核 `-t` 校验，成功后自动重启内核生效，旧配置自动备份 `.bak`；订阅自带的规则会被保留（只过滤指向已不存在节点/组的规则）。
+- **节点与分流**：6 地区自动测速组（香港 / 日本 / 新加坡 / 美国 / 英国 / 韩国）+ 一键选线；节点列表搜索、地区筛选、测速、手动选择。
+- **模式**：规则 / 全局 / TUN（TUN 需要管理员权限，会弹 UAC 提权并创建虚拟网卡）。
+- **实时信息**：下载/上传速度曲线、连接数、当前节点延迟、订阅流量与到期时间、节点地区分布。
+- **系统代理**：启动时自动设置系统代理 127.0.0.1:7892，退出时还原；支持开机自启。
+- **界面**：暗色 Aurora 主题，无边框圆角窗口，自绘控件与国旗，细滚动条。
+
+## 使用
+
+1. 双击 `NanoProxy.exe`。首次运行会在 `%LOCALAPPDATA%\NanoProxy` 释放内核与数据（写不进时回退到 exe 同级的 `nanoproxy-data`）。
+2. 首次启动没有订阅会停在「套餐」页：把订阅链接粘贴进「订阅链接」输入框，点「导入订阅」。
+3. 成功后回到首页，点大圆电源按钮开启/关闭系统代理（左下角显示内核运行状态）。
+4. 需要 TUN 模式时在首页模式分段点「TUN」，按提示以管理员身份重启。
+
+## 数据位置
+
+- 程序数据：`%LOCALAPPDATA%\NanoProxy`（`nano.yaml` 当前配置、`subscription.txt` 订阅地址与官网、`ui/` 界面、`core.exe`、GeoIP 数据、日志 `launcher.log`）
+- 配置文件优先级：exe 同目录存在 `nano.yaml` 时使用它，否则用 `%LOCALAPPDATA%\NanoProxy\nano.yaml`
+- 订阅链接只保存在本机 `subscription.txt`，不会上传到任何地方
+
+## 从源码构建
+
+需要 Windows 自带的 .NET Framework 4.x 编译器（`csc.exe`）以及以下外部资源放在源码同目录：
+
+| 文件 | 说明 |
+| --- | --- |
+| `core.exe` | mihomo 内核（v1.19.35，含 wintun） |
+| `ui.tgz` | mihomo 网页面板（external-ui） |
+| `geoip.metadb` / `GeoSite.dat` | GeoIP / GeoSite 数据 |
+
+运行 `build.bat`，产物在 `dist\NanoProxy.exe`（等价于 README 中的 csc 命令，把上述资源作为 `/res:` 嵌入 exe）。
+
+## 仓库结构
+
+| 文件 | 说明 |
+| --- | --- |
+| `NanoProxy.cs` | 入口、内核进程管理、系统代理、单实例、TUN、API 封装 |
+| `Ui.cs` | 暗色主题与全部自绘控件（HeroPanel / Spark / SearchBox / SlimScroll / FlagBox 等） |
+| `Form.cs` | 四个页面：首页 / 节点 / 套餐 / 设置 |
+| `Sub.cs` | 订阅下载、Clash YAML 与分享链接解析、配置生成与校验 |
+| `blank.yaml` | 空白配置模板（无任何订阅数据，嵌入 exe 作为 `nano.yaml`） |
+| `app.asinvoker.manifest` | 应用清单 |
+| `build.bat` | 构建脚本 |
+| `docs/` | 截图 |
+
+## 说明
+
+- 内核 [mihomo](https://github.com/MetaCubeX/mihomo) 以 GPL-3.0 发布；本仓库内嵌的是其官方发布的可执行文件。
+- 界面数据来自本机 mihomo 外部控制 API（`127.0.0.1:9090`）。
