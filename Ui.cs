@@ -347,6 +347,98 @@ namespace NanoProxy
     // ============================================================
     //  window chrome
     // ============================================================
+    // 窗口边缘缩放把手：自己接管鼠标拖动来改窗体 Bounds（子窗的 HT 命中码系统不会去缩放顶层窗体）
+    class ResizeGrip : Control
+    {
+        readonly bool left, right, top, bottom;
+        bool dragging;
+        Point startMouse;
+        Rectangle startBounds;
+
+        public ResizeGrip(bool left, bool right, bool top, bool bottom)
+        {
+            this.left = left; this.right = right; this.top = top; this.bottom = bottom;
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+            if ((left && top) || (right && bottom)) Cursor = Cursors.SizeNWSE;
+            else if ((right && top) || (left && bottom)) Cursor = Cursors.SizeNESW;
+            else if (left || right) Cursor = Cursors.SizeWE;
+            else Cursor = Cursors.SizeNS;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                Form f = FindForm();
+                if (f != null)
+                {
+                    dragging = true;
+                    startMouse = Cursor.Position;
+                    startBounds = f.Bounds;
+                    Capture = true;
+                }
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                Form f = FindForm();
+                if (f != null)
+                {
+                    Point p = Cursor.Position;
+                    int dx = p.X - startMouse.X, dy = p.Y - startMouse.Y;
+                    int minW = Math.Max(200, f.MinimumSize.Width), minH = Math.Max(200, f.MinimumSize.Height);
+                    int x = startBounds.X, y = startBounds.Y, w = startBounds.Width, h = startBounds.Height;
+                    if (left)
+                    {
+                        int nx = startBounds.X + dx;
+                        if (startBounds.Right - nx < minW) nx = startBounds.Right - minW;
+                        x = nx; w = startBounds.Right - x;
+                    }
+                    else if (right)
+                    {
+                        w = startBounds.Width + dx;
+                        if (w < minW) w = minW;
+                    }
+                    if (top)
+                    {
+                        int ny = startBounds.Y + dy;
+                        if (startBounds.Bottom - ny < minH) ny = startBounds.Bottom - minH;
+                        y = ny; h = startBounds.Bottom - y;
+                    }
+                    else if (bottom)
+                    {
+                        h = startBounds.Height + dy;
+                        if (h < minH) h = minH;
+                    }
+                    if (x != f.Left || y != f.Top || w != f.Width || h != f.Height)
+                        f.SetBounds(x, y, w, h);
+                }
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                dragging = false;
+                Capture = false;
+            }
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            if (!Capture) dragging = false;
+            base.OnMouseCaptureChanged(e);
+        }
+    }
+
     class DragPanel : Panel
     {
         public DragPanel()
@@ -382,7 +474,7 @@ namespace NanoProxy
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g, "NanoProxy", Ui.F(12F, true), new Rectangle(66, 24, 148, 26), Ui.Text1,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, "本地代理 · v6.3", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
+            TextRenderer.DrawText(g, "本地代理 · v6.4", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         }
     }
@@ -520,7 +612,7 @@ namespace NanoProxy
         int segHover = -1;
 
         public static readonly Rectangle PowerRect = new Rectangle(34, 44, 108, 108);
-        public static readonly Rectangle SegRect = new Rectangle(486, 70, 180, 38);
+        public Rectangle SegRect { get { return new Rectangle(Width - 206, 70, 180, 38); } }
 
         public HeroPanel()
         {
