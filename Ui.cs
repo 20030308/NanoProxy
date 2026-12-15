@@ -382,7 +382,7 @@ namespace NanoProxy
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g, "NanoProxy", Ui.F(12F, true), new Rectangle(66, 24, 148, 26), Ui.Text1,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, "本地代理 · v6", Ui.F(8F, false), new Rectangle(68, 50, 140, 16), Ui.Text3,
+            TextRenderer.DrawText(g, "本地代理 · v6.2", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         }
     }
