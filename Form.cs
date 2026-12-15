@@ -205,11 +205,11 @@ namespace NanoProxy
             bClose.Activated += delegate { Close(); };
             Controls.Add(bClose);
 
-            title = Ui.Lbl(this, "概览", 17F, true, Ui.Text1, CX, 14, 320, 36);
+            title = Ui.Lbl(this, "概览", 17F, true, Ui.Text1, CX, 14, 300, 36);
             subtitle = Ui.Lbl(this, "", 9F, false, Ui.Text3, CX + 1, 52, 380, 22);
 
             Panel acts = new Panel();
-            acts.Location = new Point(CX + CW - 376, 20);
+            acts.Location = new Point(CX + CW - 376, 14);
             acts.Size = new Size(308, 36);
             acts.BackColor = Ui.Canvas;
             Controls.Add(acts);
@@ -217,6 +217,7 @@ namespace NanoProxy
             Ui.Btn(acts, "使用选中", BtnKind.Secondary, 0, 0, 96, 36, delegate { UseSelected(); });
             Ui.Btn(acts, "刷新", BtnKind.Secondary, 106, 0, 96, 36, delegate { ReloadNodes(); });
             Ui.Btn(acts, "测速", BtnKind.Primary, 212, 0, 96, 36, delegate { RunSpeedTest(); });
+            acts.BringToFront();
             drag.SendToBack();
         }
 
