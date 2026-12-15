@@ -382,7 +382,7 @@ namespace NanoProxy
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g, "NanoProxy", Ui.F(12F, true), new Rectangle(66, 24, 148, 26), Ui.Text1,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, "本地代理 · v6.2", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
+            TextRenderer.DrawText(g, "本地代理 · v6.3", Ui.F(8F, false), new Rectangle(68, 48, 150, 20), Ui.Text3,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         }
     }
@@ -1193,8 +1193,8 @@ namespace NanoProxy
                     g.FillRectangle(b, 0, Height / 2 - 9, 3, 18);
             }
             Color c = Active ? Ui.AccentLight : (hover ? Ui.Text1 : Ui.Text2);
-            TextRenderer.DrawText(g, Glyph, Ui.Glyph, new Rectangle(16, 0, 24, Height), c,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            TextRenderer.DrawText(g, Glyph, Ui.Glyph, new Rectangle(16, 0, 30, Height), c,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, Text, Ui.F(10.5F, Active), new Rectangle(46, 0, Width - 58, Height), c,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
         }
@@ -1430,8 +1430,8 @@ namespace NanoProxy
             box.ForeColor = Ui.Text3;
             box.Font = Ui.F(10F, false);
             box.Text = this.hint;
-            box.Location = new Point(this.glyph.Length > 0 ? 40 : 14, 10);
-            box.Width = this.glyph.Length > 0 ? 246 : 272;
+            box.Location = new Point(this.glyph.Length > 0 ? 48 : 14, (Height - box.Height) / 2);
+            box.Width = this.glyph.Length > 0 ? Width - 60 : Width - 28;
             box.GotFocus += delegate
             {
                 if (box.Text == this.hint) { box.Text = ""; box.ForeColor = Ui.Text1; }
@@ -1480,7 +1480,11 @@ namespace NanoProxy
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            if (box != null) box.Width = Math.Max(20, Width - (glyph.Length > 0 ? 54 : 28));
+            if (box != null)
+            {
+                box.Width = Math.Max(20, Width - (glyph.Length > 0 ? 60 : 28));
+                box.Top = (Height - box.Height) / 2;
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1494,8 +1498,8 @@ namespace NanoProxy
             using (GraphicsPath p = Ui.Round(r, 10))
             using (Pen pen = new Pen(box.Focused ? Ui.AccentLine : Ui.Border)) g.DrawPath(pen, p);
             if (glyph.Length > 0)
-                TextRenderer.DrawText(g, glyph, Ui.Glyph, new Rectangle(12, 0, 24, Height), Ui.Text3,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                TextRenderer.DrawText(g, glyph, Ui.Glyph, new Rectangle(12, 0, 30, Height), Ui.Text3,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
         }
     }
 }
