@@ -205,8 +205,8 @@ namespace NanoProxy
             bClose.Activated += delegate { Close(); };
             Controls.Add(bClose);
 
-            title = Ui.Lbl(this, "概览", 17F, true, Ui.Text1, CX, 18, 300, 30);
-            subtitle = Ui.Lbl(this, "", 9F, false, Ui.Text3, CX + 1, 48, 340, 20);
+            title = Ui.Lbl(this, "概览", 17F, true, Ui.Text1, CX, 14, 320, 36);
+            subtitle = Ui.Lbl(this, "", 9F, false, Ui.Text3, CX + 1, 52, 380, 22);
 
             Panel acts = new Panel();
             acts.Location = new Point(CX + CW - 376, 20);
@@ -287,7 +287,7 @@ namespace NanoProxy
             nodeChip.Text = "--";
             nodeChip.Fit();
             nodeCard.Controls.Add(nodeChip);
-            Ui.Btn(nodeCard, "切换节点", BtnKind.Secondary, 222, 84, 94, 36, delegate { ShowPage(1); });
+            Ui.Btn(nodeCard, "切换节点", BtnKind.Secondary, 222, 90, 94, 36, delegate { ShowPage(1); });
 
             // 实时流量
             CardPanel traffic = Card(home, 354, 202, 338, 134);
@@ -297,8 +297,8 @@ namespace NanoProxy
             spark.Location = new Point(22, 40);
             spark.Size = new Size(294, 64);
             traffic.Controls.Add(spark);
-            Ui.Lbl(traffic, "↓ 下载", 8F, false, Ui.Cyan, 22, 106, 60, 16);
-            Ui.Lbl(traffic, "↑ 上传", 8F, false, Ui.Green, 82, 106, 60, 16);
+            Ui.Lbl(traffic, "↓ 下载", 8F, false, Ui.Cyan, 22, 105, 60, 18);
+            Ui.Lbl(traffic, "↑ 上传", 8F, false, Ui.Green, 82, 105, 60, 18);
 
             // 快捷选线
             CardPanel regionCard = Card(home, 0, 348, 338, 124);
@@ -626,7 +626,7 @@ namespace NanoProxy
             // ② 订阅流量
             CardPanel c2 = Card(profile, 0, 162, CW, 166);
             Ui.Lbl(c2, "订阅流量", 8.5F, false, Ui.Text3, 24, 14, 300, 18);
-            pBig = Ui.Lbl(c2, "已用 --", 22F, true, Ui.Text1, 24, 36, 420, 42);
+            pBig = Ui.Lbl(c2, "已用 --", 22F, true, Ui.Text1, 24, 32, 420, 50);
             pBig.Font = Ui.Num(22F, true);
             pTotal = Ui.LblRight(c2, "总量 --", 10F, false, Ui.Text2, 440, 46, 228, 22);
             pMeter = new Meter();
